@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "EmailRecord": {
+      "title": "EmailRecord",
+      "description": "An email message or thread with AI triage priority, summary, and suggested replies.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "source": { "type": "string", "enum": ["DEMO", "GMAIL"], "description": "Origin of the email record." },
+        "gmailMessageId": { "type": "string", "description": "Optional Gmail API message ID." },
+        "threadId": { "type": "string", "description": "Conversation thread identifier." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "senderEmail": { "type": "string", "description": "Sender email address." },
+        "recipientEmail": { "type": "string", "description": "Recipient email address." },
+        "subject": { "type": "string", "description": "Email subject line." },
+        "snippet": { "type": "string", "description": "Short preview snippet." },
+        "body": { "type": "string", "description": "Full message body." },
+        "threadMessages": { "type": "array", "description": "Previous messages in the thread." },
+        "priority": { "type": "string", "enum": ["URGENT", "IMPORTANT", "NORMAL", "LOW"], "description": "Priority level." },
+        "category": { "type": "string", "enum": ["WORK", "FINANCE", "CLIENT", "FOLLOW_UP", "NEWSLETTER"], "description": "AI classification category." },
+        "read": { "type": "boolean", "description": "Whether the email has been read." },
+        "archived": { "type": "boolean", "description": "Whether the email is archived." },
+        "starred": { "type": "boolean", "description": "Whether the email is starred." },
+        "awaitingReply": { "type": "boolean", "description": "Whether the email awaits a user reply or follow-up." },
+        "aiSummary": { "type": "string", "description": "Optional Gemini conversation summary." },
+        "aiConfidence": { "type": "integer", "description": "Optional AI classification confidence (0-100)." },
+        "suggestedReplies": { "type": "array", "description": "Smart reply suggestions from Gemini." },
+        "receivedAtMillis": { "type": "integer", "description": "Epoch milliseconds when received." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "source",
+        "threadId",
+        "senderName",
+        "senderEmail",
+        "recipientEmail",
+        "subject",
+        "snippet",
+        "body",
+        "threadMessages",
+        "priority",
+        "category",
+        "read",
+        "archived",
+        "starred",
+        "awaitingReply",
+        "suggestedReplies",
+        "receivedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "Action item or deadline extracted from an email or added by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "emailId": { "type": "string", "description": "Optional linked email document ID." },
+        "emailSubject": { "type": "string", "description": "Optional linked email subject." },
+        "title": { "type": "string", "description": "Short actionable task title." },
+        "details": { "type": "string", "description": "Optional task context." },
+        "dueDateIso": { "type": "string", "description": "Optional ISO date (YYYY-MM-DD) for calendar view." },
+        "dueLabel": { "type": "string", "description": "Optional human-readable deadline label." },
+        "priority": { "type": "string", "enum": ["URGENT", "IMPORTANT", "NORMAL", "LOW"], "description": "Task priority." },
+        "completed": { "type": "boolean", "description": "Completion state." },
+        "reminderEnabled": { "type": "boolean", "description": "Whether deadline reminder is active." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "title",
+        "priority",
+        "completed",
+        "reminderEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FollowUpRecord": {
+      "title": "FollowUpRecord",
+      "description": "Follow-up tracker item for unanswered threads or awaiting-reply reminders.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "emailId": { "type": "string", "description": "Linked email document ID." },
+        "contactName": { "type": "string", "description": "Contact display name." },
+        "contactEmail": { "type": "string", "description": "Contact email address." },
+        "subject": { "type": "string", "description": "Email subject line." },
+        "status": { "type": "string", "enum": ["WAITING", "OVERDUE", "RESOLVED"], "description": "Follow-up status." },
+        "daysWaiting": { "type": "integer", "description": "Days waiting for response." },
+        "followUpDateIso": { "type": "string", "description": "Target follow-up ISO date (YYYY-MM-DD)." },
+        "notes": { "type": "string", "description": "Optional follow-up context note." },
+        "draftNudge": { "type": "string", "description": "Optional Gemini-drafted nudge message." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "emailId",
+        "contactName",
+        "contactEmail",
+        "subject",
+        "status",
+        "daysWaiting",
+        "followUpDateIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SentEmailLog": {
+      "title": "SentEmailLog",
+      "description": "Record of user-confirmed outbound emails.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "toEmail": { "type": "string", "description": "Recipient email address." },
+        "subject": { "type": "string", "description": "Sent subject line." },
+        "body": { "type": "string", "description": "Sent body content." },
+        "inReplyToEmailId": { "type": "string", "description": "Optional parent email document ID." },
+        "deliveryChannel": { "type": "string", "enum": ["GMAIL_API", "INBOXIQ_DEMO"], "description": "Channel used to send." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on send." }
+      },
+      "required": [
+        "userId",
+        "toEmail",
+        "subject",
+        "body",
+        "deliveryChannel",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/emails/{emailId}": {
+      "schema": { "$ref": "#/entities/EmailRecord" },
+      "description": "User-isolated email inbox and AI triage records."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "User-isolated extracted and manual action items with deadlines."
+    },
+    "/users/{userId}/followups/{followUpId}": {
+      "schema": { "$ref": "#/entities/FollowUpRecord" },
+      "description": "User-isolated follow-up tracker records for unanswered emails."
+    },
+    "/users/{userId}/sent_logs/{logId}": {
+      "schema": { "$ref": "#/entities/SentEmailLog" },
+      "description": "User-isolated log of explicitly confirmed sent emails."
+    }
+  }
+}

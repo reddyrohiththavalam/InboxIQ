@@ -1,0 +1,238 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPriority(priority) {
+      return priority in ['URGENT', 'IMPORTANT', 'NORMAL', 'LOW'];
+    }
+
+    function isValidCategory(category) {
+      return category in ['WORK', 'FINANCE', 'CLIENT', 'FOLLOW_UP', 'NEWSLETTER'];
+    }
+
+    function isValidEmailRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.source in ['DEMO', 'GMAIL'] &&
+             (!('gmailMessageId' in data) || (data.gmailMessageId is string && data.gmailMessageId.size() <= 128)) &&
+             data.threadId is string && data.threadId.size() >= 1 && data.threadId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120 &&
+             data.senderEmail is string && data.senderEmail.size() >= 1 && data.senderEmail.size() <= 200 &&
+             data.recipientEmail is string && data.recipientEmail.size() >= 1 && data.recipientEmail.size() <= 200 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 300 &&
+             data.snippet is string && data.snippet.size() <= 500 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 20000 &&
+             data.threadMessages is list && data.threadMessages.size() <= 20 &&
+             (data.threadMessages.size() == 0 || data.threadMessages[0] is string) &&
+             isValidPriority(data.priority) &&
+             isValidCategory(data.category) &&
+             data.read is bool &&
+             data.archived is bool &&
+             data.starred is bool &&
+             data.awaitingReply is bool &&
+             (!('aiSummary' in data) || (data.aiSummary is string && data.aiSummary.size() <= 2000)) &&
+             (!('aiConfidence' in data) || (data.aiConfidence is int && data.aiConfidence >= 0 && data.aiConfidence <= 100)) &&
+             data.suggestedReplies is list && data.suggestedReplies.size() <= 5 &&
+             (data.suggestedReplies.size() == 0 || data.suggestedReplies[0] is string) &&
+             data.receivedAtMillis is int && data.receivedAtMillis >= 0;
+    }
+
+    function isValidTaskItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             (!('emailId' in data) || (data.emailId is string && data.emailId.size() <= 128)) &&
+             (!('emailSubject' in data) || (data.emailSubject is string && data.emailSubject.size() <= 300)) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             (!('details' in data) || (data.details is string && data.details.size() <= 1000)) &&
+             (!('dueDateIso' in data) || (data.dueDateIso is string && data.dueDateIso.size() <= 40)) &&
+             (!('dueLabel' in data) || (data.dueLabel is string && data.dueLabel.size() <= 60)) &&
+             isValidPriority(data.priority) &&
+             data.completed is bool &&
+             data.reminderEnabled is bool;
+    }
+
+    function isValidFollowUpRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.emailId is string && data.emailId.size() >= 1 && data.emailId.size() <= 128 &&
+             data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120 &&
+             data.contactEmail is string && data.contactEmail.size() >= 1 && data.contactEmail.size() <= 200 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 300 &&
+             data.status in ['WAITING', 'OVERDUE', 'RESOLVED'] &&
+             data.daysWaiting is int && data.daysWaiting >= 0 && data.daysWaiting <= 3650 &&
+             data.followUpDateIso is string && data.followUpDateIso.size() >= 1 && data.followUpDateIso.size() <= 40 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             (!('draftNudge' in data) || (data.draftNudge is string && data.draftNudge.size() <= 4000));
+    }
+
+    function isValidSentEmailLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.toEmail is string && data.toEmail.size() >= 1 && data.toEmail.size() <= 200 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 300 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 20000 &&
+             (!('inReplyToEmailId' in data) || (data.inReplyToEmailId is string && data.inReplyToEmailId.size() <= 128)) &&
+             data.deliveryChannel in ['GMAIL_API', 'INBOXIQ_DEMO'];
+    }
+
+    match /users/{userId}/emails/{emailId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(emailId);
+      allow create: if isOwner(userId) &&
+                       isValidId(emailId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'source', 'threadId', 'senderName', 'senderEmail',
+                         'recipientEmail', 'subject', 'snippet', 'body', 'threadMessages',
+                         'priority', 'category', 'read', 'archived', 'starred',
+                         'awaitingReply', 'suggestedReplies', 'receivedAtMillis',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'source', 'gmailMessageId', 'threadId', 'senderName',
+                         'senderEmail', 'recipientEmail', 'subject', 'snippet', 'body',
+                         'threadMessages', 'priority', 'category', 'read', 'archived',
+                         'starred', 'awaitingReply', 'aiSummary', 'aiConfidence',
+                         'suggestedReplies', 'receivedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidEmailRecord(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(emailId) &&
+                       isValidEmailRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().source == existing().source &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['archived', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['starred', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['awaitingReply', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'priority', 'category', 'aiSummary', 'aiConfidence',
+                           'suggestedReplies', 'awaitingReply', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(emailId);
+    }
+
+    match /users/{userId}/tasks/{taskId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(taskId);
+      allow create: if isOwner(userId) &&
+                       isValidId(taskId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'priority', 'completed',
+                         'reminderEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'emailId', 'emailSubject', 'title', 'details',
+                         'dueDateIso', 'dueLabel', 'priority', 'completed',
+                         'reminderEnabled', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidTaskItem(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(taskId) &&
+                       isValidTaskItem(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['reminderEnabled', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'details', 'dueDateIso', 'dueLabel', 'priority',
+                           'completed', 'reminderEnabled', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(taskId);
+    }
+
+    match /users/{userId}/followups/{followUpId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(followUpId);
+      allow create: if isOwner(userId) &&
+                       isValidId(followUpId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'emailId', 'contactName', 'contactEmail', 'subject',
+                         'status', 'daysWaiting', 'followUpDateIso', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'emailId', 'contactName', 'contactEmail', 'subject',
+                         'status', 'daysWaiting', 'followUpDateIso', 'notes', 'draftNudge',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidFollowUpRecord(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(followUpId) &&
+                       isValidFollowUpRecord(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().emailId == existing().emailId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       existing().status != 'RESOLVED' &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['draftNudge', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'daysWaiting', 'followUpDateIso', 'notes', 'draftNudge', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(followUpId);
+    }
+
+    match /users/{userId}/sent_logs/{logId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'toEmail', 'subject', 'body', 'deliveryChannel', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'toEmail', 'subject', 'body', 'inReplyToEmailId',
+                         'deliveryChannel', 'createdAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidSentEmailLog(incoming());
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+  }
+}

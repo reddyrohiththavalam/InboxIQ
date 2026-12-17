@@ -1,0 +1,6 @@
+{
+  "name": "InboxIQ",
+  "description": "AI-powered email management and productivity app with smart triage, summaries, task extraction, and follow-up tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
